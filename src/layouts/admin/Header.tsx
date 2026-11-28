@@ -3,13 +3,12 @@ import { LogOut, MessageCircle, SquareChevronRight, User } from "lucide-react";
 import Logo from "../../assets/logo.svg";
 import { Link, useNavigate } from "react-router-dom";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
-import { useUserStore } from "../../stores/UserStore";
 import { useMutation } from "@tanstack/react-query";
 import { fetchService } from "../../lib/fetchService";
 import type { apiResponse } from "../../types/type";
 import { toast } from "react-toastify";
 import { useAppStore } from "../../stores/AppStore";
-import { queryClient } from "../../lib/queryClient";
+import { clearAllClientData } from "../../lib/clearSession";
 
 export default function Header() {
   const setNavBarOpen = useAppStore((state) => state.setNavBarOpen);
@@ -19,7 +18,6 @@ export default function Header() {
 
   useOutsideClick(profileOpenRef, () => setProfileOpen(false), isProfileOpen);
 
-  const userStore = useUserStore((state) => state);
   const navigate = useNavigate();
 
   const logoutMutation = useMutation({
@@ -29,11 +27,10 @@ export default function Header() {
     },
     onSuccess: (data: apiResponse<null>) => {
       if (data.success) {
-        userStore.setUser(null);
+        clearAllClientData();
         toast.success(data.message);
-        queryClient.clear();
 
-        navigate("/auth/login", { viewTransition: true });
+        navigate("/auth/login", { replace: true });
       } else toast.error(data.message);
     },
     onError: (error) => {

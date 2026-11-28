@@ -62,7 +62,9 @@ frontend/
 │   │   └── useRecaptcha.ts             # Google reCAPTCHA v3 loader (auth pages only)
 │   ├── layouts/                        # UserLayout, AdminLayout, Footer
 │   ├── lib/
-│   │   ├── fetchService.ts             # Centralized fetch wrapper, 401 refresh, FormData & blob/text support
+│   │   ├── authRedirect.ts             # Safe redirect validation, loop prevention & OAuth redirect storage
+│   │   ├── clearSession.ts             # Full client store, query cache & browser storage cleanup
+│   │   ├── fetchService.ts             # Fetch wrapper, 401 refresh deduplication, unauthenticated guard & blob/text support
 │   │   └── queryClient.ts              # TanStack React Query v5 client
 │   ├── page/
 │   │   ├── admin/                      # Dashboard, Providers, Tools, User
@@ -153,10 +155,14 @@ sequenceDiagram
   - Support human-readable `K`/`M` suffixes (`100K`, `1.5M`) via `parseTokenLimitInput`.
   - Validate `Hourly <= Daily <= Monthly`, `Daily <= Hourly * 24`, and `Monthly <= Daily * 30`.
   - Apply cascading fallback on submit: Monthly cascades to empty Daily & Hourly; Daily cascades to empty Hourly.
-- **Security & SEO**:
-  - Keep Google reCAPTCHA v3 (`useRecaptcha`) strictly on unauthenticated auth pages and hide `.grecaptcha-badge` inside authenticated layouts.
+- **Security, Redirects & Session Cleanup**:
+  - Keep Google reCAPTCHA v3 (`useRecaptcha`) on unauthenticated auth pages and hide `.grecaptcha-badge` inside authenticated layouts.
   - Use `<MetaHead>` on every page for dynamic titles and OpenGraph metadata.
-  - Route all HTTP requests through `fetchService.ts` (handles 401 refresh deduplication and `x-timezone`/`x-locale` headers).
+  - Route all HTTP requests through `fetchService.ts`, which handles 401 token refresh deduplication, injects `x-timezone`/`x-locale` headers, and blocks protected endpoints when `user` and `accessToken` are both empty.
+  - Use `authRedirect.ts` for unauthorized and post-login redirects. Reject external URLs and `/auth/*` targets, and fall back to `/new` when a non-admin user has an `/admin/*` redirect target.
+  - Call `clearAllClientData()` (`clearSession.ts`) on logout and 401 expiration to cancel in-flight queries, reset `UserStore`/`AppStore`/`StreamStore`, defer `queryClient.clear()`, and wipe `localStorage`, `sessionStorage`, and `CacheStorage`. Avoid `viewTransition: true` on logout navigation so protected observers unmount immediately.
+- **Tree-Shaped Model Selector (`ChatHeader.tsx`)**:
+  - Render active providers and models as an accessible `role="tree"` menu (`Provider -> Models`) using `useActiveProviders()`, expanding the active model's provider by default without `setState` inside `useEffect`.
 
 ---
 

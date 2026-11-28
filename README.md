@@ -51,7 +51,7 @@ A fast, modern AI chat web application built with **React 19**, **Vite**, and **
 - ⚡ **Live Streaming Responses**: Watch AI replies stream word-by-word in real time via Server-Sent Events. Includes background stream recovery and connection watchers across page navigation.
 - 🕒 **Timezone & Location Awareness**: Automatically sends local timezone and language headers so AI responses, timestamps, and news are always current.
 - 🔍 **Built-in Web Search**: When needed, the AI automatically searches the web to provide up-to-date answers with source links.
-- 🤖 **Easy Model Switching**: Switch between OpenAI (GPT-4o) and Google Gemini models with a single click.
+- 🤖 **Tree-Shaped Model Switching**: Browse active providers and models in a collapsible `Provider → Models` tree menu in the chat header.
 - 🧰 **AI Tools & Specialized Agents**: Browse tools (e.g., "Job Search") and run purpose-built agents (e.g., "Tailor CV", "Interview Coach") with dynamic form inputs (text, dropdowns, document and image uploads up to 5MB), customizable `temperature` and `maxTokens`, and isolated system prompts.
 - ✏️ **Non-Destructive Edit & Retry**: Edit any previous prompt in the timeline or regenerate any answer without losing your conversation context. Prior turns are preserved as inactive branches.
 - 📎 **File Attachments & Multimodal Previews**: Drag and drop PDF (including scanned PDFs), Word DOCX, Excel spreadsheets (`.xlsx`, `.xls`), text/code files, or images into the chat. Click any attachment to preview it inside an interactive modal.
@@ -67,10 +67,11 @@ A fast, modern AI chat web application built with **React 19**, **Vite**, and **
   - **Restricted (Default)**: Private to you.
   - **Public**: Anyone with the link can view the conversation in read-only mode.
   - **Specific Users**: Only invited email addresses can view.
-- 🔑 **Google Sign-In & Email Login**:
-  - Sign in with one click using Google OAuth2.
-  - Or sign up with a standard email and password.
-  - Google accounts can also set a password anytime in their settings.
+- 🔑 **Google Sign-In, Redirect Recovery & Clean Logout**:
+  - Sign in with one click using Google OAuth2 or email and password.
+  - Unauthorized requests redirect to `/auth/login?redirect=...` and return you to your previous route after sign-in, while blocking `/auth/*` loops and non-admin `/admin/*` access.
+  - Logging out cancels in-flight queries, blocks stray protected requests, and clears Zustand stores, TanStack Query cache, `localStorage`, `sessionStorage`, and `CacheStorage`.
+  - Google accounts can set a password anytime in Settings.
 - 🛡️ **Invisible Bot Protection**: Google reCAPTCHA v3 protects login and signup pages in the background without annoying image puzzles.
 - 📱 **Responsive Design**: Fast, clean interface with collapsible sidebar navigation, infinite scroll history, and full mobile support.
 - 📊 **Admin Tools & Dashboard**: Full administrative portal for creating tools, configuring agents, building dynamic input fields, and monitoring token usage.
@@ -111,7 +112,7 @@ frontend/
 │   ├── context/            # React context (conversation state and draft input)
 │   ├── hooks/              # Custom hooks (useAppConfig, useDebounce, useInfinityScroll, useRecaptcha, useBackgroundStreamWatcher)
 │   ├── layouts/            # Page layouts (UserLayout with sidebar, AdminLayout)
-│   ├── lib/                # Network services (fetchService for SSE streaming, queryClient)
+│   ├── lib/                # Network services (fetchService, authRedirect, clearSession, queryClient)
 │   ├── page/               # Route pages
 │   │   ├── admin/          # Dashboard, Providers, Tools, Users
 │   │   ├── auth/           # Login, Register, Google Callback, Password Reset
@@ -133,12 +134,12 @@ frontend/
 
 ## 🚀 Getting Started
 
-Follow these simple steps to run the frontend locally.
+Run the frontend locally with these steps.
 
 ### Prerequisites
 
 - **Node.js** (v18 or higher)
-- **npm** (comes with Node.js)
+- **npm** (included with Node.js)
 
 ### Step 1: Install Dependencies
 
@@ -156,10 +157,10 @@ cp .env.example .env
 ```
 
 > [!NOTE]
-> For standard local development, the default settings work out of the box. If you want Google reCAPTCHA v3 bot protection enabled, add your `VITE_RECAPTCHA_SITE_KEY`. Application limits (upload sizes, allowed file extensions, dynamic agent field rules) are fetched automatically from the backend via `GET /config`.
+> Default settings work out of the box for local development. To enable Google reCAPTCHA v3 bot protection, set `VITE_RECAPTCHA_SITE_KEY`. The frontend fetches upload limits, allowed extensions, and dynamic agent rules from `GET /config`.
 
 > [!CAUTION]
-> **Never commit `.env` to GitHub.** Always use `.env.example` as a template.
+> **Never commit `.env` to GitHub.** Use `.env.example` as your template.
 
 ### Step 3: Start the Development Server
 
@@ -167,7 +168,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open your browser and navigate to **`http://localhost:3000`** (or `http://localhost:5173`).
+Open **`http://localhost:3000`** (or `http://localhost:5173`) in your browser.
 
 ### Step 4: Build for Production
 
@@ -175,7 +176,7 @@ Open your browser and navigate to **`http://localhost:3000`** (or `http://localh
 npm run build
 ```
 
-This compiles your TypeScript and creates an optimized production bundle in the `dist/` folder.
+This compiles TypeScript and outputs the production bundle to `dist/`.
 
 ---
 

@@ -25,26 +25,32 @@ import GoogleCallback from "../page/auth/GoogleCallback";
 import { useUserStore } from "../stores/UserStore";
 import { queryClient } from "../lib/queryClient";
 import SharedConversation from "../page/user/SharedConversation";
+import { buildLoginRedirectUrl, getPostLoginRedirectPath } from "../lib/authRedirect";
 
-const authRedirectMiddleware: MiddlewareFunction = ({}, next) => {
+const authRedirectMiddleware: MiddlewareFunction = ({ request }, next) => {
   const { user } = useUserStore.getState();
   if (user && user.id) {
-    return redirect("/new");
+    const url = new URL(request.url);
+    const redirectParam = url.searchParams.get("redirect");
+    return redirect(
+      redirectParam ? getPostLoginRedirectPath(redirectParam, user.roleId) : "/new",
+    );
   }
   return next();
 };
 
-const authMiddleware: MiddlewareFunction = ({}, next) => {
+const authMiddleware: MiddlewareFunction = ({ request }, next) => {
   const { user } = useUserStore.getState();
 
   if (!user || !user.id) {
     queryClient.clear();
-    return redirect("/auth/login");
+    const url = new URL(request.url);
+    return redirect(buildLoginRedirectUrl(`${url.pathname}${url.search}`));
   }
   return next();
 };
 
-const authAdminMiddleware: MiddlewareFunction = ({}, next) => {
+const authAdminMiddleware: MiddlewareFunction = ({ request }, next) => {
   const { user } = useUserStore.getState();
 
   if (user && user.id) {
@@ -54,7 +60,8 @@ const authAdminMiddleware: MiddlewareFunction = ({}, next) => {
     return redirect("/new");
   }
   queryClient.clear();
-  return redirect("/auth/login");
+  const url = new URL(request.url);
+  return redirect(buildLoginRedirectUrl(`${url.pathname}${url.search}`));
 };
 
 function CustomErrorPage() {

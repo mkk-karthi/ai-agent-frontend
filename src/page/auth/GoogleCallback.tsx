@@ -7,6 +7,7 @@ import { toast } from "react-toastify";
 import { queryClient } from "../../lib/queryClient";
 import { fetchService } from "../../lib/fetchService";
 import MetaHead from "../../components/common/MetaHead";
+import { consumeOAuthRedirect, getPostLoginRedirectPath } from "../../lib/authRedirect";
 
 export default function GoogleCallback(): React.ReactElement {
   const [searchParams] = useSearchParams();
@@ -52,8 +53,9 @@ export default function GoogleCallback(): React.ReactElement {
         queryClient.invalidateQueries({ queryKey: ["coversations"] });
 
         toast.success("Signed in with Google!", { toastId: "google-login-success" });
-        if (user.roleId === 1) navigate("/admin", { replace: true });
-        else navigate("/new", { replace: true, viewTransition: true });
+        const savedRedirect = consumeOAuthRedirect();
+        const target = getPostLoginRedirectPath(savedRedirect, user.roleId);
+        navigate(target, { replace: true, viewTransition: true });
       } catch {
         toast.error("Authentication failed. Please try again.", { toastId: "google-login-error" });
         navigate("/auth/login", { replace: true });

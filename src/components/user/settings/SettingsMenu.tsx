@@ -11,12 +11,12 @@ import { UserContext } from "../../../context/userContext";
 import { useAppStore } from "../../../stores/AppStore";
 import { settingsList } from "../../../data";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
-import { queryClient } from "../../../lib/queryClient";
+import { clearAllClientData } from "../../../lib/clearSession";
 
 export default function SettingsMenu(): React.ReactElement {
   const isNavOpen = useAppStore((state) => state.navBarOpen);
   const setNavBarOpen = useAppStore((state) => state.setNavBarOpen);
-  const { setSettingTab, setSettingsOpen } = useContext(UserContext);
+  const { setSettingTab, setSettingsOpen, setSearchModelOpen } = useContext(UserContext);
   const breakpoint = useBreakpoint();
 
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -24,7 +24,7 @@ export default function SettingsMenu(): React.ReactElement {
 
   useOutsideClick(settingsMenuRef, () => setMenuOpen(false), isMenuOpen);
 
-  const { user, setUser } = useUserStore.getState();
+  const { user } = useUserStore.getState();
   const navigate = useNavigate();
 
   const logoutMutation = useMutation({
@@ -34,11 +34,10 @@ export default function SettingsMenu(): React.ReactElement {
     },
     onSuccess: (data: apiResponse<null>) => {
       if (data.success) {
-        setUser(null);
+        clearAllClientData();
         toast.success(data.message);
-        queryClient.clear();
 
-        navigate("/auth/login", { viewTransition: true });
+        navigate("/auth/login", { replace: true });
       } else toast.error(data.message);
     },
     onError: (error) => {

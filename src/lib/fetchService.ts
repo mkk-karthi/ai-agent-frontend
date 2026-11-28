@@ -1,19 +1,18 @@
-import { queryClient } from "./queryClient";
 import { useUserStore } from "../stores/UserStore";
 import type { apiResponse } from "../types/type";
 import type { FetchOptions, FetchService } from "../types/fetch";
+import { buildLoginRedirectUrl, isAuthPath } from "./authRedirect";
+import { clearAllClientData } from "./clearSession";
 
 // Prevents duplicate /auth/token requests when multiple TanStack queries receive 401 at the same time.
 let refreshPromise: Promise<string | null> | null = null;
 
 const handleUnauthorized = () => {
-  const { setUser, setAccessToken } = useUserStore.getState();
-  setAccessToken("");
-  setUser(null);
-  queryClient.clear();
+  clearAllClientData();
 
-  if (typeof window !== "undefined" && window.location.pathname !== "/auth/login") {
-    window.location.replace("/auth/login");
+  if (typeof window !== "undefined" && !isAuthPath(window.location.pathname)) {
+    const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.location.replace(buildLoginRedirectUrl(currentPath));
   }
 };
 
@@ -57,15 +56,26 @@ const refreshAccessToken = async (): Promise<string | null> => {
   return refreshPromise;
 };
 
+const isPublicEndpoint = (url: string): boolean => {
+  return (
+    (url.startsWith("/auth/") && url !== "/auth/user") ||
+    url.startsWith("/shared/") ||
+    url.startsWith("/config")
+  );
+};
+
 const handleResponse = async (
   url: string,
   options?: FetchOptions,
   onChunk?: (data: string) => void,
 ) => {
-  const { accessToken } = useUserStore.getState();
+  const { accessToken, user } = useUserStore.getState();
   const isFormData = typeof FormData !== "undefined" && options?.body instanceof FormData;
 
   const requestHeaders = new Headers(options?.headers);
+  if (!isPublicEndpoint(url) && !user && !accessToken && !requestHeaders.has("Authorization")) {
+    throw new Error("Unauthorized");
+  }
   if (!isFormData && !requestHeaders.has("Content-Type")) {
     requestHeaders.set("Content-Type", "application/json");
   }

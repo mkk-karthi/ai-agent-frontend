@@ -1,4 +1,4 @@
-import { CircleChevronDown, Share } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleChevronDown, Share } from "lucide-react";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useOutsideClick } from "../../../hooks/useOutsideClick";
 import { useActiveProviders } from "../../../hooks/useActiveProviders";
@@ -17,7 +17,8 @@ export default function ChatHeader({
   const { activeProviders, activeModels, isLoading, isError } = useActiveProviders();
 
   const [modelsOpen, setModelsOpen] = useState(false);
-  const modelsMenuRef = useRef<HTMLUListElement>(null);
+  const [expandedProviders, setExpandedProviders] = useState<Record<string, boolean>>({});
+  const modelsMenuRef = useRef<HTMLDivElement>(null);
 
   const [isOpenShareModel, openShareModel] = useState(false);
 
@@ -49,18 +50,37 @@ export default function ChatHeader({
     }
   }, [activeModels, selectedModelId, chatId, setModelId]);
 
-  const modelName: string = useMemo(() => {
-    const found = activeModels.find((m) => String(m.id) === String(selectedModelId));
+  const defaultExpandedProviderId = useMemo(() => {
+    if (!activeProviders.length) return null;
+    const selectedProvider = activeProviders.find((provider) =>
+      provider.models?.some((m) => String(m.id) === String(selectedModelId)),
+    );
+    return String(selectedProvider?.id ?? activeProviders[0].id);
+  }, [activeProviders, selectedModelId]);
 
-    return found?.modelName ?? "-";
+  const toggleProvider = (providerId: string) => {
+    setExpandedProviders((prev) => {
+      const current = prev[providerId] ?? providerId === defaultExpandedProviderId;
+      return {
+        ...prev,
+        [providerId]: !current,
+      };
+    });
+  };
+
+  const selectedModel = useMemo(() => {
+    return activeModels.find((m) => String(m.id) === String(selectedModelId));
   }, [selectedModelId, activeModels]);
+
+  const modelName: string = selectedModel?.modelName ?? "-";
 
   return (
     <>
       <div className="absolute top-0 left-12 md:left-0 w-[calc(100%-56px)] md:w-full min-h-14 flex justify-between p-4 z-2">
-        <div className="group/menu">
+        <div ref={modelsMenuRef} className="relative group/menu">
           <div
             className="flex items-center justify-between gap-x-2 cursor-pointer rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-white/10 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-800 p-2 min-w-46"
+            title={selectedModel ? `${selectedModel.providerName} → ${selectedModel.modelName}` : undefined}
             onClick={() => setModelsOpen((v) => !v)}
           >
             <div className="px-2 max-w-36 text-nowrap overflow-hidden text-ellipsis">
@@ -71,33 +91,101 @@ export default function ChatHeader({
             />
           </div>
 
-          {!isError && (
-            <ul
-              ref={modelsMenuRef}
-              className={`absolute left-6 md:left-2 top-12 min-w-42 ${modelsOpen ? "block pointer-events-auto" : "hidden pointer-events-none"} transition-all duration-300 mt-2 w-auto rounded-md shadow-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 z-10 max-h-72 overflow-y-auto`}
+          {!isError && modelsOpen && (
+            <div
+              role="tree"
+              aria-label="Providers and models"
+              className="absolute left-0 top-12 min-w-60 max-w-72 mt-1 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 z-10 max-h-80 overflow-y-auto py-1.5"
             >
-              {isLoading
-                ? "Loading"
-                : activeProviders?.map((item) => (
-                    <div key={item.id}>
-                      <li
-                        className={`w-full px-4 py-2 transition relative group/child text-gray-500 dark:text-white/60 font-semibold text-left text-sm text-nowrap cursor-pointer pointer-events-none`}
-                      >
-                        {item.name}
-                      </li>
+              {isLoading ? (
+                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">Loading...</div>
+              ) : !activeProviders?.length ? (
+                <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                  No models available
+                </div>
+              ) : (
+                activeProviders.map((provider) => {
+                  const providerId = String(provider.id);
+                  const isExpanded =
+                    expandedProviders[providerId] ?? providerId === defaultExpandedProviderId;
+                  const hasSelectedModel = provider.models?.some(
+                    (m) => String(m.id) === String(selectedModelId),
+                  );
 
-                      {item.models?.map((modelData) => (
-                        <li
-                          key={modelData.id}
-                          className={`w-full pl-6 pr-4 py-2 transition relative group/child ${item.status === "ACTIVE" && modelData.status === "ACTIVE" ? "text-gray-800 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700/50 pointer-events-auto" : "text-gray-400 dark:text-white/50 text-base pointer-events-none"} text-left text-sm text-nowrap cursor-pointer ${String(selectedModelId) === String(modelData.id) && "bg-gray-100 font-semibold text-indigo-600 dark:bg-gray-700/50 dark:text-white"}`}
-                          onClick={() => (setModelId(String(modelData.id)), setModelsOpen(false))}
+                  return (
+                    <div
+                      key={provider.id}
+                      role="treeitem"
+                      aria-expanded={isExpanded}
+                      className="px-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleProvider(providerId)}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          {isExpanded ? (
+                            <ChevronDown className="size-4 shrink-0 text-gray-400" />
+                          ) : (
+                            <ChevronRight className="size-4 shrink-0 text-gray-400" />
+                          )}
+                          <span className="truncate">{provider.name}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {hasSelectedModel && (
+                            <span className="size-1.5 rounded-full bg-indigo-500" />
+                          )}
+                          <span className="text-xs font-normal text-gray-400 dark:text-gray-500">
+                            {provider.models?.length ?? 0}
+                          </span>
+                        </span>
+                      </button>
+
+                      {isExpanded && provider.models?.length > 0 && (
+                        <ul
+                          role="group"
+                          className="ml-4 pl-2.5 border-l border-gray-200 dark:border-gray-700 my-0.5 space-y-0.5"
                         >
-                          {modelData.modelName}
-                        </li>
-                      ))}
+                          {provider.models.map((modelData) => {
+                            const isActive =
+                              provider.status === "ACTIVE" && modelData.status === "ACTIVE";
+                            const isSelected = String(selectedModelId) === String(modelData.id);
+
+                            return (
+                              <li
+                                key={modelData.id}
+                                role="treeitem"
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  if (!isActive) return;
+                                  setModelId(String(modelData.id));
+                                  setModelsOpen(false);
+                                }}
+                                className={`relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
+                                  isActive
+                                    ? "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    : "cursor-not-allowed text-gray-400 dark:text-white/40 pointer-events-none"
+                                } ${
+                                  isSelected
+                                    ? "bg-indigo-50 text-indigo-600 font-semibold dark:bg-indigo-500/15 dark:text-indigo-300"
+                                    : "text-gray-700 dark:text-gray-300"
+                                }`}
+                              >
+                                <span className="truncate">{modelData.modelName}</span>
+                                {isSelected && (
+                                  <Check className="size-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </div>
-                  ))}
-            </ul>
+                  );
+                })
+              )}
+            </div>
           )}
         </div>
         {chatId === "new" || !canShare ? null : (
