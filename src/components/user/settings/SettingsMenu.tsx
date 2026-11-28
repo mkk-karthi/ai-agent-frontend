@@ -16,7 +16,7 @@ import { clearAllClientData } from "../../../lib/clearSession";
 export default function SettingsMenu(): React.ReactElement {
   const isNavOpen = useAppStore((state) => state.navBarOpen);
   const setNavBarOpen = useAppStore((state) => state.setNavBarOpen);
-  const { setSettingTab, setSettingsOpen, setSearchModelOpen } = useContext(UserContext);
+  const { setSettingTab, setSettingsOpen } = useContext(UserContext);
   const breakpoint = useBreakpoint();
 
   const [isMenuOpen, setMenuOpen] = useState(false);

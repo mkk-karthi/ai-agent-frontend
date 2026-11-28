@@ -1,4 +1,4 @@
-const OAUTH_REDIRECT_STORAGE_KEY = "auth_post_login_redirect";
+import { OAUTH_REDIRECT_STORAGE_KEY } from "../common";
 
 export function isAuthPath(pathname: string): boolean {
   return pathname === "/auth" || pathname.startsWith("/auth/");

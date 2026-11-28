@@ -5,6 +5,20 @@ export const QUERY_KEYS = {
   providerLimits: "provider-limits",
 } as const;
 
+export const OAUTH_REDIRECT_STORAGE_KEY = "auth_post_login_redirect";
+
+export const OAUTH_PROVIDER_LABELS: Record<string, string> = {
+  google: "Google",
+  github: "GitHub",
+};
+
+export const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_failed: "Google sign-in failed. Please try again.",
+  github_failed: "GitHub sign-in failed. Please try again.",
+  google_not_configured: "Google sign-in is currently unavailable.",
+  github_not_configured: "GitHub sign-in is currently unavailable.",
+};
+
 export function formatNumber(value: number): string | number {
   if (value >= 1e6) {
     return (value / 1e6).toFixed(1).replace(/\.0$/, "") + "M";

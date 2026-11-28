@@ -1,6 +1,6 @@
 # MKK AI Agent - Frontend
 
-A fast, modern AI chat web application built with **React 19**, **Vite**, and **Tailwind CSS**. It connects to the MKK AI Agent backend to give you a smooth, real-time conversational experience with OpenAI and Google Gemini models.
+A fast, modern AI chat web application built with **React 19**, **Vite**, and **Tailwind CSS**. It connects to the MKK AI Agent backend to give you a real-time conversational experience with OpenAI, Google Gemini, and Groq models.
 
 ---
 
@@ -67,11 +67,11 @@ A fast, modern AI chat web application built with **React 19**, **Vite**, and **
   - **Restricted (Default)**: Private to you.
   - **Public**: Anyone with the link can view the conversation in read-only mode.
   - **Specific Users**: Only invited email addresses can view.
-- 🔑 **Google Sign-In, Redirect Recovery & Clean Logout**:
-  - Sign in with one click using Google OAuth2 or email and password.
+- 🔑 **Google & GitHub Sign-In, Redirect Recovery & Clean Logout**:
+  - Sign in or sign up with Google OAuth2, GitHub OAuth2, or email and password, with user-friendly error alerts if OAuth fails.
   - Unauthorized requests redirect to `/auth/login?redirect=...` and return you to your previous route after sign-in, while blocking `/auth/*` loops and non-admin `/admin/*` access.
   - Logging out cancels in-flight queries, blocks stray protected requests, and clears Zustand stores, TanStack Query cache, `localStorage`, `sessionStorage`, and `CacheStorage`.
-  - Google accounts can set a password anytime in Settings.
+  - OAuth accounts can set a password anytime in Settings.
 - 🛡️ **Invisible Bot Protection**: Google reCAPTCHA v3 protects login and signup pages in the background without annoying image puzzles.
 - 📱 **Responsive Design**: Fast, clean interface with collapsible sidebar navigation, infinite scroll history, and full mobile support.
 - 📊 **Admin Tools & Dashboard**: Full administrative portal for creating tools, configuring agents, building dynamic input fields, and monitoring token usage.
@@ -102,7 +102,7 @@ frontend/
 │   ├── assets/             # Brand logos and illustrations
 │   ├── components/         # Reusable UI components
 │   │   ├── admin/          # Admin components (dashboard charts, providers, tools & dynamic field builder)
-│   │   ├── auth/           # Login, registration, and password reset forms
+│   │   ├── auth/           # Login, registration, password reset forms & OAuthButtons
 │   │   ├── common/         # Shared helpers (MetaHead SEO manager)
 │   │   ├── ui/             # Building blocks (Modal, Button, Input, DataTable, StatusColumn)
 │   │   └── user/           # User interface

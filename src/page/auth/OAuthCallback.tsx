@@ -8,14 +8,18 @@ import { queryClient } from "../../lib/queryClient";
 import { fetchService } from "../../lib/fetchService";
 import MetaHead from "../../components/common/MetaHead";
 import { consumeOAuthRedirect, getPostLoginRedirectPath } from "../../lib/authRedirect";
+import { OAUTH_PROVIDER_LABELS, QUERY_KEYS } from "../../common";
 
-export default function GoogleCallback(): React.ReactElement {
+export default function OAuthCallback(): React.ReactElement {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { setUser, setAccessToken } = useUserStore();
   const setNavBarOpen = useAppStore((s) => s.setNavBarOpen);
   const breakpoint = useBreakpoint();
   const processedRef = useRef(false);
+
+  const providerKey = (searchParams.get("provider") || "").toLowerCase();
+  const providerLabel = OAUTH_PROVIDER_LABELS[providerKey] ?? "OAuth";
 
   useEffect(() => {
     if (processedRef.current) return;
@@ -25,7 +29,9 @@ export default function GoogleCallback(): React.ReactElement {
 
     if (error || !token) {
       processedRef.current = true;
-      toast.error("Google sign-in failed. Please try again.", { toastId: "google-login-error" });
+      toast.error(`${providerLabel} sign-in failed. Please try again.`, {
+        toastId: "oauth-login-error",
+      });
       navigate("/auth/login", { replace: true });
       return;
     }
@@ -50,14 +56,14 @@ export default function GoogleCallback(): React.ReactElement {
 
         if (!["xs", "sm"].includes(breakpoint)) setNavBarOpen(true);
 
-        queryClient.invalidateQueries({ queryKey: ["coversations"] });
+        queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.conversations] });
 
-        toast.success("Signed in with Google!", { toastId: "google-login-success" });
+        toast.success(`Signed in with ${providerLabel}!`, { toastId: "oauth-login-success" });
         const savedRedirect = consumeOAuthRedirect();
         const target = getPostLoginRedirectPath(savedRedirect, user.roleId);
         navigate(target, { replace: true, viewTransition: true });
       } catch {
-        toast.error("Authentication failed. Please try again.", { toastId: "google-login-error" });
+        toast.error("Authentication failed. Please try again.", { toastId: "oauth-login-error" });
         navigate("/auth/login", { replace: true });
       }
     };
@@ -69,14 +75,13 @@ export default function GoogleCallback(): React.ReactElement {
   return (
     <div className="h-dvh w-full flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-950 gap-4">
       <MetaHead
-        title="Signing In with Google..."
-        description="Authenticating your Google account with MKK Agent."
+        title={`Signing In with ${providerLabel}...`}
+        description={`Authenticating your ${providerLabel} account with MKK Agent.`}
         noIndex={true}
       />
-      {/* Spinner */}
       <div className="w-12 h-12 rounded-full border-4 border-indigo-200 dark:border-indigo-900 border-t-indigo-600 dark:border-t-indigo-400 animate-spin" />
       <p className="text-gray-700 dark:text-white/80 text-base font-medium">
-        Completing Google sign-in…
+        Completing {providerLabel} sign-in…
       </p>
     </div>
   );

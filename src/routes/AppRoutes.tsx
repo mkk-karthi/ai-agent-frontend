@@ -21,7 +21,7 @@ import Login from "../page/auth/Login";
 import SignUp from "../page/auth/SignUp";
 import ResetPassword from "../page/auth/ResetPassword";
 import EmailVerification from "../page/auth/EmailVerification";
-import GoogleCallback from "../page/auth/GoogleCallback";
+import OAuthCallback from "../page/auth/OAuthCallback";
 import { useUserStore } from "../stores/UserStore";
 import { queryClient } from "../lib/queryClient";
 import SharedConversation from "../page/user/SharedConversation";
@@ -140,8 +140,8 @@ const routes: RouteObject[] = [
       },
       {
         // Public route — no authRedirectMiddleware so it always renders
-        path: "google/callback",
-        element: <GoogleCallback />,
+        path: "oauth/callback",
+        element: <OAuthCallback />,
       },
     ],
   },

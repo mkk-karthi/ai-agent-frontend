@@ -40,9 +40,9 @@ frontend/
 │   │   │   ├── user/                   # User administration table & status columns
 │   │   │   ├── ProviderFormModel.tsx   # Provider credentials & status form
 │   │   │   └── ProviderTokenLimitModal.tsx # Rolling quota limits modal (supports K/M suffixes & cascading)
-│   │   ├── auth/                       # LoginForm, RegisterForm, ResetPasswordForm
+│   │   ├── auth/                       # LoginForm, RegisterForm, ResetPasswordForm, OAuthButtons
 │   │   ├── common/                     # MetaHead.tsx (dynamic document title & OG tags)
-│   │   ├── ui/                         # Button, Input, Modal, DataTable, StatusColumn
+│   │   ├── ui/                         # Button, Input, Modal, DataTable, StatusColumn, GoogleIcon, GithubIcon
 │   │   └── user/
 │   │       ├── chats/                  # ChatHeader, ChatMessages, ChatMessage, PromptInput, FileAttachment, FilePreviewModal, NavConversations, ShareConversation
 │   │       ├── settings/               # Account, ChangePasswordForm, ProfileForm, Usage
@@ -84,7 +84,7 @@ frontend/
 │   │   ├── type.ts                     # API response, Provider, Agent, Tool, AppConfig types
 │   │   └── user.ts                     # User profile types
 │   ├── App.tsx                         # Root providers (QueryClient, Router, Toastify)
-│   ├── common.ts                       # QUERY_KEYS, formatNumber, formatFileSize, parseTokenLimitInput, getAttachmentKind, getAttachmentEndpoint, getStaticAssetUrl, getClientLocaleContext
+│   ├── common.ts                       # QUERY_KEYS, OAuth constants, formatNumber, formatFileSize, parseTokenLimitInput, getAttachmentKind, getAttachmentEndpoint, getStaticAssetUrl, getClientLocaleContext
 │   ├── index.css                       # Global Tailwind CSS v4 styles
 │   └── main.tsx                        # Vite entry point
 ├── .agents/
@@ -157,7 +157,7 @@ sequenceDiagram
   - Apply cascading fallback on submit: Monthly cascades to empty Daily & Hourly; Daily cascades to empty Hourly.
 - **Security, Redirects & Session Cleanup**:
   - Keep Google reCAPTCHA v3 (`useRecaptcha`) on unauthenticated auth pages and hide `.grecaptcha-badge` inside authenticated layouts.
-  - Use `<MetaHead>` on every page for dynamic titles and OpenGraph metadata.
+  - Use `<OAuthButtons>` on `Login.tsx` and `SignUp.tsx`, route `/auth/oauth/callback` to `OAuthCallback.tsx` (`?provider=google|github`), and display OAuth error query params (`OAUTH_ERROR_MESSAGES` in `common.ts`) via `toast.error` on `Login.tsx`.
   - Route all HTTP requests through `fetchService.ts`, which handles 401 token refresh deduplication, injects `x-timezone`/`x-locale` headers, and blocks protected endpoints when `user` and `accessToken` are both empty.
   - Use `authRedirect.ts` for unauthorized and post-login redirects. Reject external URLs and `/auth/*` targets, and fall back to `/new` when a non-admin user has an `/admin/*` redirect target.
   - Call `clearAllClientData()` (`clearSession.ts`) on logout and 401 expiration to cancel in-flight queries, reset `UserStore`/`AppStore`/`StreamStore`, defer `queryClient.clear()`, and wipe `localStorage`, `sessionStorage`, and `CacheStorage`. Avoid `viewTransition: true` on logout navigation so protected observers unmount immediately.

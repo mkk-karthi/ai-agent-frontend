@@ -1,8 +1,8 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { LoginInput } from "../../schemas/authSchema";
 import LoginForm from "../../components/auth/LoginForm";
-import GoogleIcon from "../../components/ui/GoogleIcon";
-import { useState } from "react";
+import OAuthButtons from "../../components/auth/OAuthButtons";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { fetchService } from "../../lib/fetchService";
 import type { apiResponse } from "../../types/type";
@@ -13,11 +13,24 @@ import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { queryClient } from "../../lib/queryClient";
 import { useRecaptcha } from "../../hooks/useRecaptcha";
 import MetaHead from "../../components/common/MetaHead";
-import { getPostLoginRedirectPath, saveOAuthRedirect } from "../../lib/authRedirect";
+import { getPostLoginRedirectPath } from "../../lib/authRedirect";
+import { OAUTH_ERROR_MESSAGES } from "../../common";
 
 export default function Login(): React.ReactElement {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const setNavBarOpen = useAppStore((state) => state.setNavBarOpen);
+
+  useEffect(() => {
+    const errorCode = searchParams.get("error");
+    if (!errorCode) return;
+
+    const message = OAUTH_ERROR_MESSAGES[errorCode] ?? "Authentication failed. Please try again.";
+    toast.error(message, { toastId: "oauth-login-error" });
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("error");
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
   const breakpoint = useBreakpoint();
   const { executeRecaptcha } = useRecaptcha();
 
@@ -81,17 +94,7 @@ export default function Login(): React.ReactElement {
         </div>
 
         <div className="min-w-xs sm:min-w-sm md:min-w-md space-y-4 p-6 mt-4 rounded-2xl bg-white dark:bg-gray-900">
-          <button
-            type="button"
-            onClick={() => {
-              saveOAuthRedirect(searchParams.get("redirect"));
-              window.location.assign("/api/auth/google");
-            }}
-            className="flex justify-center items-center gap-x-3 w-full rounded-md px-4 py-2 text-sm font-semibold text-gray-700 dark:text-white border border-gray-300 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 transition-all cursor-pointer"
-          >
-            <GoogleIcon size={16} />
-            <span>Sign in with Google</span>
-          </button>
+          <OAuthButtons mode="signin" redirectTo={searchParams.get("redirect")} />
 
           <div className="relative w-full text-sm text-gray-500 dark:text-white/50 text-center my-2 flex items-center gap-3">
             <span className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
