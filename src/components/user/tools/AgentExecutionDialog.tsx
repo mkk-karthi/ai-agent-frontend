@@ -4,7 +4,9 @@ import { useNavigate } from "react-router-dom";
 import Modal from "../../ui/Modal";
 import { fetchService } from "../../../lib/fetchService";
 import type { Agent, AgentField } from "../../../types/type";
+import type { AgentExecutionDialogProps } from "../../../types/components";
 import { useAppConfig } from "../../../hooks/useAppConfig";
+import { useActiveProviders } from "../../../hooks/useActiveProviders";
 import { getStaticAssetUrl, getClientLocaleContext } from "../../../common";
 import {
   Bot,
@@ -17,19 +19,6 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { queryClient } from "../../../lib/queryClient";
-
-interface AgentExecutionDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  agent: Agent | null;
-}
-
-interface ProviderWithModels {
-  id: string;
-  name: string;
-  status: string;
-  models?: Array<{ id: string; modelName: string; status: string }>;
-}
 
 export default function AgentExecutionDialog({
   isOpen,
@@ -53,14 +42,7 @@ export default function AgentExecutionDialog({
   const [showConfirmClose, setShowConfirmClose] = useState(false);
 
   // Fetch active models
-  const { data: providersData, isLoading: isModelsLoading } = useQuery({
-    queryKey: ["models"],
-    queryFn: async (): Promise<ProviderWithModels[]> => {
-      const res = await fetchService.get<ProviderWithModels[]>("/provider/model");
-      return res.data ?? [];
-    },
-    enabled: isOpen,
-  });
+  const { activeModels: availableModels, isLoading: isModelsLoading } = useActiveProviders();
 
   // Fetch complete agent details (including inputFields) on demand
   const { data: fullAgentData, isLoading: isAgentLoading } = useQuery({
@@ -74,15 +56,6 @@ export default function AgentExecutionDialog({
   });
 
   const activeAgent = fullAgentData || agent;
-
-  const availableModels = (providersData || []).flatMap((provider) =>
-    (provider.models || [])
-      .filter((m) => m.status === "ACTIVE" && provider.status === "ACTIVE")
-      .map((m) => ({
-        ...m,
-        providerName: provider.name,
-      })),
-  );
 
   useEffect(() => {
     if (availableModels.length > 0 && !selectedModelId) {
@@ -138,19 +111,6 @@ export default function AgentExecutionDialog({
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [showConfirmClose]);
-
-  useEffect(() => {
-    if (isOpen && activeAgent?.inputFields) {
-      // Pre-populate select fields with first option or empty
-      const initialFields: Record<string, string> = {};
-      activeAgent.inputFields.forEach((f) => {
-        if (f.type === "SELECT" && f.selectOptions && f.selectOptions.length > 0) {
-          initialFields[f.key] = f.selectOptions[0];
-        }
-      });
-      setFieldValues((prev) => ({ ...initialFields, ...prev }));
-    }
-  }, [isOpen, activeAgent]);
 
   if (!agent) return null;
 

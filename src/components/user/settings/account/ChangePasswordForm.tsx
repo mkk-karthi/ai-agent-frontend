@@ -72,7 +72,7 @@ export default function ChangePasswordForm({ isCreatePassword = false }: ChangeP
   return (
     <form
       onSubmit={handleSubmit((v) => !isLoading && mutation.mutate(v as ChangePasswordType))}
-      className="space-y-4 p-2 mt-2"
+      className="space-y-2 p-2 mt-2"
     >
       {!isCreatePassword && (
         <div className="border-b border-gray-300 dark:border-white/9 py-2">

@@ -72,8 +72,8 @@ export default function ProviderUsage({
     queryKey: ["providerUsage", selectedProviderId],
     queryFn: async (): Promise<{ active: number; inactive: number }> => {
       const url = selectedProviderId
-        ? `/token/provider-usage?providerId=${selectedProviderId}`
-        : `/token/provider-usage`;
+        ? `/provider/provider-usage?providerId=${selectedProviderId}`
+        : `/provider/provider-usage`;
       const res = await fetchService.get(url);
       return res.data ?? { active: 0, inactive: 0 };
     },
@@ -92,7 +92,7 @@ export default function ProviderUsage({
         <div>
           <h3 className="text-base font-bold text-gray-900 dark:text-white">Provider Adoption</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            User token configuration for {activeProviderName}
+            User activity for {activeProviderName}
           </p>
         </div>
 

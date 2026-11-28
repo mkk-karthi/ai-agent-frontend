@@ -2,19 +2,23 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchService } from "../../lib/fetchService";
 import { Link } from "react-router-dom";
-import { ChevronRight, Cpu, KeyRound, Loader2, RefreshCcw, Sparkles } from "lucide-react";
+import { ChevronRight, Cpu, KeyRound, Loader2, RefreshCcw, Sliders, Sparkles } from "lucide-react";
 import type { apiResponse, Provider } from "../../types/type";
 import StatusColumn from "../../components/ui/StatusColumn";
 import MetaHead from "../../components/common/MetaHead";
 import ProviderFormModel from "../../components/admin/ProviderFormModel";
-import type { providerInput } from "../../schemas/providerSchema";
+import ProviderTokenLimitModal from "../../components/admin/ProviderTokenLimitModal";
+import type { providerInput, providerTokenLimitInput } from "../../schemas/providerSchema";
 import { toast } from "react-toastify";
 import { queryClient } from "../../lib/queryClient";
+import { formatNumber } from "../../common";
 
 export default function Providers(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [editingProvider, setEditingProvider] = useState<Provider | null>(null);
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [editingLimitProvider, setEditingLimitProvider] = useState<Provider | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["providers"],
@@ -46,6 +50,27 @@ export default function Providers(): React.ReactElement {
     },
     onError: (error: any) => {
       toast.error(error.message || "Failed to update provider");
+    },
+  });
+
+  const limitMutation = useMutation({
+    mutationFn: async (data: providerTokenLimitInput) => {
+      if (!editingLimitProvider) throw new Error("No provider selected");
+      const response = await fetchService.put(`/provider/${editingLimitProvider.id}`, data);
+      return response;
+    },
+    onSuccess: (data: apiResponse<unknown>) => {
+      if (data.success) {
+        setLimitModalOpen(false);
+        setEditingLimitProvider(null);
+        queryClient.invalidateQueries({ queryKey: ["providers"] });
+        toast.success(data.message || "Token limits updated successfully");
+      } else {
+        toast.error(data.message || "Failed to update token limits");
+      }
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to update token limits");
     },
   });
 
@@ -195,6 +220,18 @@ export default function Providers(): React.ReactElement {
 
                       <button
                         type="button"
+                        onClick={() => {
+                          setEditingLimitProvider(activeProvider);
+                          setLimitModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-800/80 px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 transition-all shadow-2xs cursor-pointer active:scale-95"
+                      >
+                        <Sliders className="size-3.5 text-indigo-600 dark:text-indigo-400" />
+                        <span>Token Limits</span>
+                      </button>
+
+                      <button
+                        type="button"
                         disabled={syncModelMutation.isPending}
                         onClick={() => syncModelMutation.mutate(activeProvider.id)}
                         className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-all shadow-xs disabled:opacity-50 cursor-pointer active:scale-95"
@@ -207,6 +244,52 @@ export default function Providers(): React.ReactElement {
                         <span>{syncModelMutation.isPending ? "Syncing..." : "Sync Models"}</span>
                       </button>
                     </div>
+                  </div>
+
+                  {/* Provider Stats & Usage Limits */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 my-5">
+                    <div className="rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/70 dark:bg-gray-900/40 p-3.5">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                        API Key Status
+                      </div>
+                      <div className="text-sm font-semibold mt-1 flex items-center gap-1.5">
+                        {activeProvider.hasToken ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                            <span className="size-2 rounded-full bg-emerald-500 inline-block" />
+                            Configured
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                            <span className="size-2 rounded-full bg-amber-500 inline-block" />
+                            Key Not Configured
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {[
+                      { label: "Hourly Max Limit", value: activeProvider.maxHourlyTokens },
+                      { label: "Daily Max Limit (24h)", value: activeProvider.maxDailyTokens },
+                      { label: "Monthly Max Limit", value: activeProvider.maxMonthlyTokens },
+                    ].map(({ label, value }) => (
+                      <div
+                        key={label}
+                        className="rounded-xl border border-gray-100 dark:border-white/5 bg-gray-50/70 dark:bg-gray-900/40 p-3.5"
+                      >
+                        <div className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                          {label}
+                        </div>
+                        <div className="text-sm font-semibold mt-1 text-gray-900 dark:text-white">
+                          {value ? (
+                            <span>{formatNumber(value)} tokens</span>
+                          ) : (
+                            <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+                              No limit (Unlimited)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   {/* Models Table */}
@@ -278,6 +361,18 @@ export default function Providers(): React.ReactElement {
         onSubmit={(v) => !mutation.isPending && mutation.mutate(v)}
         isLoading={mutation.isPending}
         provider={editingProvider}
+      />
+
+      {/* Separate Token Limit Modal */}
+      <ProviderTokenLimitModal
+        isOpen={limitModalOpen}
+        onClose={() => {
+          setLimitModalOpen(false);
+          setEditingLimitProvider(null);
+        }}
+        onSubmit={(v) => !limitMutation.isPending && limitMutation.mutate(v)}
+        isLoading={limitMutation.isPending}
+        provider={editingLimitProvider}
       />
     </>
   );

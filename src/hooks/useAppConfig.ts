@@ -8,7 +8,7 @@ export const DEFAULT_FRONTEND_CONFIG: AppConfig = {
     maxFileSize: 5 * 1024 * 1024,
     maxFiles: 1,
     allowedExtensions: {
-      DOC: [".pdf", ".doc", ".docx", ".txt", ".md"],
+      DOC: [".pdf", ".doc", ".docx", ".txt", ".md", ".xlsx", ".xls"],
       IMAGE: [".png", ".jpg", ".jpeg", ".webp"],
       OTHER: [".csv", ".json", ".xml", ".html", ".css", ".js", ".ts", ".py", ".sql", ".sh"],
     },
@@ -19,6 +19,11 @@ export const DEFAULT_FRONTEND_CONFIG: AppConfig = {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "text/plain",
         "text/markdown",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel",
+        "application/excel",
+        "application/x-excel",
+        "application/x-msexcel",
       ],
       IMAGE: ["image/png", "image/jpeg", "image/jpg", "image/webp"],
       OTHER: [
@@ -48,9 +53,9 @@ export const DEFAULT_FRONTEND_CONFIG: AppConfig = {
       {
         value: "DOCUMENT",
         label: "Document Upload",
-        desc: "PDF, DOC, DOCX, TXT (Max 5MB)",
+        desc: "PDF, DOC, DOCX, TXT, Excel (Max 5MB)",
         isFileType: true,
-        allowedExtensions: [".pdf", ".doc", ".docx", ".txt", ".md"],
+        allowedExtensions: [".pdf", ".doc", ".docx", ".txt", ".md", ".xlsx", ".xls"],
       },
       {
         value: "IMAGE",
@@ -70,6 +75,8 @@ export const DEFAULT_FRONTEND_CONFIG: AppConfig = {
           ".docx",
           ".txt",
           ".md",
+          ".xlsx",
+          ".xls",
           ".png",
           ".jpg",
           ".jpeg",
@@ -94,6 +101,10 @@ export const DEFAULT_FRONTEND_CONFIG: AppConfig = {
       },
     ],
   },
+  ai: {
+    defaultTemperature: 0.7,
+    defaultMaxTokens: 4096,
+  },
 };
 
 export const fetchAppConfig = async (): Promise<AppConfig> => {
@@ -102,8 +113,8 @@ export const fetchAppConfig = async (): Promise<AppConfig> => {
     if (res && res.code === 200 && res.data) {
       return res.data;
     }
-  } catch (err) {
-    console.error("Failed to fetch app configuration from backend, using defaults:", err);
+  } catch {
+    // Fall back to default frontend configuration when backend config is unavailable
   }
   return DEFAULT_FRONTEND_CONFIG;
 };

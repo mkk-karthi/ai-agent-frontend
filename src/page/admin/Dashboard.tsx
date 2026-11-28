@@ -66,7 +66,7 @@ export default function Dashboard(): React.ReactElement {
   } = useQuery({
     queryKey: ["admin", "dashboard-stats"],
     queryFn: async (): Promise<DashboardStats> => {
-      const res = await fetchService.get<DashboardStats>("/token/dashboard-stats");
+      const res = await fetchService.get<DashboardStats>("/provider/dashboard-stats");
       return (
         res.data ?? {
           totalUsers: 0,

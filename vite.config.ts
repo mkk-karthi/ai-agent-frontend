@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      "/api": "http://localhost:8000", // Redirects frontend /api requests to the backend
-      "/uploads": "http://localhost:8000", // Redirects frontend /uploads requests to the backend
+      "/api": process.env.VITE_BACKEND_URL || "http://localhost:8000", // Redirects frontend /api requests to the backend
+      "/uploads": process.env.VITE_BACKEND_URL || "http://localhost:8000", // Redirects frontend /uploads requests to the backend
     },
   },
 });

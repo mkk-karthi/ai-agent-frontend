@@ -52,6 +52,15 @@ export const agentFormSchema = z
     name: z.string().min(1, "Agent name is required").max(120),
     description: z.string().max(2000).optional(),
     systemPrompt: z.string().min(1, "System prompt is required"),
+    temperature: z
+      .number()
+      .min(0.1, "Temperature must be between 0.1 and 1.0")
+      .max(1.0, "Temperature must be between 0.1 and 1.0"),
+    maxTokens: z
+      .number()
+      .int()
+      .min(1, "Max tokens must be at least 1")
+      .max(32768, "Max tokens cannot exceed 32,768"),
     status: z.enum(["ACTIVE", "INACTIVE"]),
     inputFields: z
       .array(agentFieldFormSchema)

@@ -75,7 +75,7 @@ export default function TokenUsage({
     queryKey: ["totalUsage", tokenType],
     queryFn: async (): Promise<{ label: string; value: number }[]> => {
       const res = await fetchService.get(
-        `/token/usage?limit=${tokenType === "day" ? 7 : 4}&type=${tokenType}&userId=`,
+        `/provider/token-usage?limit=${tokenType === "day" ? 7 : 4}&type=${tokenType}&userId=`,
       );
       return res.data ?? [];
     },

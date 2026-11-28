@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useRef, useState } from "react";
-import { LogOut, MessageCircle, Search, SquareChevronRight, User } from "lucide-react";
+import { LogOut, MessageCircle, SquareChevronRight, User } from "lucide-react";
 import Logo from "../../assets/logo.svg";
 import { Link, useNavigate } from "react-router-dom";
 import { useOutsideClick } from "../../hooks/useOutsideClick";

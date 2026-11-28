@@ -1,4 +1,4 @@
-import { ChevronDown, Loader, Paperclip, Play, X } from "lucide-react";
+import { Paperclip, Play, Square, X } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -11,36 +11,14 @@ import {
 import { ConversationContext } from "../../../context/conversationContext";
 import { toast } from "react-toastify";
 import type { AttachmentType } from "../../../types/conversation";
+import type { PromptInputProps, PromptInputRef } from "../../../types/components";
+import type { ConversationDraft } from "../../../types/stream";
+import { formatFileSize } from "../../../common";
 import { useAppConfig } from "../../../hooks/useAppConfig";
-
-export interface PromptInputState {
-  prompt: string;
-  files?: File[];
-  existingAttachments?: AttachmentType[];
-  editId?: string;
-}
-
-export interface PromptInputRef {
-  setPrompt: (v: string) => void;
-  restoreState: (state: PromptInputState) => void;
-  clear: () => void;
-}
-
-interface PromptInputProps {
-  className?: string;
-  isLoading: boolean;
-  sendMessage: (data: {
-    id: string;
-    prompt: string;
-    rawPrompt?: string;
-    files?: File[];
-    attachmentIds?: string[];
-    existingAttachments?: AttachmentType[];
-  }) => void;
-}
+import { useStreamStore } from "../../../stores/StreamStore";
 
 export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput(
-  { className, isLoading, sendMessage },
+  { conversationId, className, isLoading, onStop, sendMessage },
   ref,
 ): React.ReactElement {
   const { config } = useAppConfig();
@@ -49,8 +27,7 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
   const maxFiles = config.upload.maxFiles;
   const generalExtensions = Object.values(config.upload.allowedExtensions).flat();
 
-  const { editData, setEditData, showScrollBottom, scrollToBottom } =
-    useContext(ConversationContext);
+  const { editData, setEditData } = useContext(ConversationContext);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +36,23 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
   const [existingAttachments, setExistingAttachments] = useState<AttachmentType[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isSingleLine, setSingleLine] = useState(true);
+
+  // Load conversation-specific draft on mount or when switching conversation
+  useEffect(() => {
+    if (!conversationId) return;
+    const draft = useStreamStore.getState().getDraft(conversationId);
+    if (
+      draft.prompt ||
+      draft.files.length > 0 ||
+      draft.existingAttachments.length > 0 ||
+      draft.editId
+    ) {
+      setPrompt(draft.prompt);
+      setSelectedFiles(draft.files);
+      setExistingAttachments(draft.existingAttachments);
+      setEditId(draft.editId);
+    }
+  }, [conversationId]);
 
   const MIN_ROWS = 1;
   const MAX_ROWS = 5;
@@ -102,8 +96,9 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
       setEditId(editData.id);
       setPrompt(editData.rawMessage);
       setExistingAttachments(editData.attachments || []);
-    } else {
+    } else if (editId) {
       setEditId("");
+      setPrompt("");
       setExistingAttachments([]);
     }
   }, [editData]);
@@ -185,16 +180,8 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
     setExistingAttachments((prev) => prev.filter((a) => a.id !== attId));
   };
 
-  const cancelEdit = () => {
-    setEditData(null);
-    setEditId("");
-    setPrompt("");
-    setExistingAttachments([]);
-    setSelectedFiles([]);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
   const clear = () => {
+    setEditData(null);
     setEditId("");
     setPrompt("");
     setSelectedFiles([]);
@@ -204,13 +191,13 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
 
   useImperativeHandle(ref, () => ({
     setPrompt,
-    restoreState: (state: PromptInputState) => {
+    restoreState: (state: Partial<ConversationDraft>) => {
       setPrompt(state.prompt || "");
       setSelectedFiles(state.files ? [...state.files] : []);
       setExistingAttachments(state.existingAttachments ? [...state.existingAttachments] : []);
       setEditId(state.editId || "");
     },
-    clear: clear,
+    clear,
   }));
 
   const handleSubmit = useCallback(
@@ -245,26 +232,8 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
     [prompt, selectedFiles, existingAttachments, editId, isLoading, sendMessage],
   );
 
-  const formatSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
   return (
     <div className="relative w-full max-w-xl md:max-w-2xl lg:max-w-3xl mx-auto">
-      {showScrollBottom && (
-        <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-10 transition-all duration-200">
-          <button
-            type="button"
-            onClick={scrollToBottom}
-            className="p-1.5 rounded-full bg-gray-100 dark:bg-gray-800/90 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600/80 shadow-md backdrop-blur-sm cursor-pointer transition active:scale-95 flex items-center justify-center"
-            title="Scroll to bottom"
-          >
-            <ChevronDown size={20} />
-          </button>
-        </div>
-      )}
       <form
         ref={formRef}
         onSubmit={handleSubmit}
@@ -296,7 +265,7 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
                       {att.originalName}
                     </span>
                     <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/60 px-1.5 py-0.5 rounded shrink-0">
-                      {formatSize(att.size)}
+                      {formatFileSize(att.size)}
                     </span>
                     <button
                       type="button"
@@ -323,7 +292,7 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
                       {file.name}
                     </span>
                     <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded shrink-0">
-                      {formatSize(file.size)}
+                      {formatFileSize(file.size)}
                     </span>
                     <button
                       type="button"
@@ -345,7 +314,7 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
             {editId && (
               <button
                 type="button"
-                onClick={cancelEdit}
+                onClick={clear}
                 className="border border-gray-400 dark:border-gray-500 text-gray-400 dark:text-gray-500 p-1 rounded-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-700/50 transition shrink-0"
                 title="Cancel edit"
               >
@@ -374,7 +343,7 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
                 ? "Ask about the attached files or add instructions..."
                 : "Ask anything"
             }
-            className="text-base outline-none w-full resize-none bg-transparent placeholder:text-xl text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
+            className="text-base outline-none w-full resize-none bg-transparent placeholder:text-base text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
             value={prompt}
             rows={1}
             onChange={(e) => {
@@ -384,17 +353,29 @@ export default forwardRef<PromptInputRef, PromptInputProps>(function PromptInput
             onKeyDown={handleKeyDown}
           />
 
-          <button
-            type="submit"
-            disabled={isLoading || (!prompt.trim() && totalFilesCount === 0)}
-            className="flex border border-gray-300 dark:border-gray-500 p-2 rounded-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-700 transition shrink-0"
-          >
-            {isLoading ? (
-              <Loader size={14} className="animate-[spin_2s_linear_infinite]" />
-            ) : (
+          {isLoading ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onStop();
+              }}
+              className="flex items-center justify-center border border-gray-400 dark:border-gray-500 bg-gray-900 text-white dark:bg-white dark:text-gray-900 p-2 rounded-full cursor-pointer hover:opacity-85 transition shrink-0 shadow-xs"
+              title="Stop generating"
+            >
+              <Square size={14} className="fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!prompt.trim() && totalFilesCount === 0}
+              className="flex border border-gray-300 dark:border-gray-500 p-2 rounded-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-700 transition shrink-0"
+              title="Send message"
+            >
               <Play size={14} />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </form>
     </div>

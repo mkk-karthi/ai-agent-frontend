@@ -4,14 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { fetchService } from "../../lib/fetchService";
 import { toast } from "react-toastify";
 import type { apiResponse } from "../../types/type";
+import type { StatusColumnProps } from "../../types/components";
 import { queryClient } from "../../lib/queryClient";
-
-interface StatusColumnProps {
-  status: "ACTIVE" | "INACTIVE";
-  id: string | number;
-  queryKey: string;
-  apiUrl: string;
-}
 
 export default function StatusColumn({
   status,
@@ -24,9 +18,18 @@ export default function StatusColumn({
       const response = await fetchService.patch(`${apiUrl}/${id}`, { status: nextStatus });
       return response;
     },
-    onSuccess: (data: apiResponse<unknown>) => {
+    onSuccess: (data: apiResponse<unknown>, nextStatus) => {
       if (data.success) {
-        queryClient.invalidateQueries({ queryKey: [queryKey] });
+        queryClient.setQueriesData({ queryKey: [queryKey] }, (oldData: any) => {
+          if (!oldData) return oldData;
+          return oldData.map((data: any) => ({
+            ...data,
+            models: data.models?.map((msg: any) =>
+              msg.id === id ? { ...msg, status: nextStatus } : msg,
+            ),
+          }));
+        });
+
         toast.success(data.message || "Status updated successfully");
       } else {
         toast.error(data.message || "Failed to update status");

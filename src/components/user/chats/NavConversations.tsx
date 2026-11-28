@@ -1,7 +1,7 @@
 import { NavLink, useParams } from "react-router-dom";
 import { useAppStore } from "../../../stores/AppStore";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, EllipsisVertical, Loader } from "lucide-react";
+import { Check, EllipsisVertical, Loader, Loader2 } from "lucide-react";
 import type { ChatType } from "../../../types/conversation";
 import { useMutation } from "@tanstack/react-query";
 import { fetchService } from "../../../lib/fetchService";
@@ -10,6 +10,7 @@ import { toast } from "react-toastify";
 import { useOutsideClick } from "../../../hooks/useOutsideClick";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { queryClient } from "../../../lib/queryClient";
+import { useStreamStore } from "../../../stores/StreamStore";
 
 export default function NavConversations({
   item,
@@ -40,6 +41,8 @@ export default function NavConversations({
   const inputRef = useRef<HTMLInputElement>(null);
   const { id } = useParams();
 
+  const isStreaming = useStreamStore((s) => s.isStreaming(String(item.id)));
+
   useOutsideClick(
     formRef,
     () => (setConversationEdit(false), setConversation(null), setName(item.name)),
@@ -48,7 +51,6 @@ export default function NavConversations({
 
   useEffect(() => {
     if (conversationEdit && conversation?.id === item.id && inputRef.current) {
-      // inputRef.current.focus();
       inputRef.current.select();
     }
   }, [conversationEdit]);
@@ -82,11 +84,11 @@ export default function NavConversations({
 
         setConversationEdit(false);
         setConversation(null);
-      } else toast.error(data.message);
+      } else toast.error(data.message || "Unable to rename conversation.");
     },
-    onError: (error) => {
+    onError: (error: any) => {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(error?.message || "Unable to rename conversation.");
     },
   });
 
@@ -101,6 +103,16 @@ export default function NavConversations({
       setConversation(null);
     } else {
       mutation.mutate(name);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setName(item.name);
+      setConversationEdit(false);
+      setConversation(null);
     }
   };
 
@@ -123,6 +135,7 @@ export default function NavConversations({
             name="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            onKeyDown={handleKeyDown}
             className="outline-none border-none bg-transparent w-full pl-4 pr-2 py-1"
           />
           {isLoading ? (
@@ -146,10 +159,18 @@ export default function NavConversations({
           }
         >
           <div
-            className={`whitespace-nowrap overflow-hidden text-ellipsis transition-[width] duration-300 w-full ${isNavOpen && "pl-4 pr-2 py-1"}`}
+            className={`whitespace-nowrap overflow-hidden text-ellipsis transition-[width] duration-300 flex-1 min-w-0 ${isNavOpen && "pl-4 pr-2 py-1"}`}
           >
             {item.name}
           </div>
+          {isStreaming && (
+            <span
+              className="flex items-center justify-center shrink-0 mx-1.5"
+              title="Streaming in progress..."
+            >
+              <Loader2 size={18} className="animate-spin text-indigo-500" />
+            </span>
+          )}
           <EllipsisVertical
             className={`opacity-100 md:opacity-0 ${conversationEdit && conversation?.id === item.id ? "" : "group-hover:opacity-100"} transition-opacity ${isNavOpen ? "size-8 px-2 py-1" : "size-0"}`}
             onClick={(e) => openOptions(e, item)}

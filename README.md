@@ -44,31 +44,25 @@ A fast, modern AI chat web application built with **React 19**, **Vite**, and **
 #### 5. User Directory & Access Control
 ![Users Management](docs/images/admin-users.png)
 
-#### 2. Tools & Agents Management
-![Tools & Agents Management](docs/images/admin-tools.png)
-
-#### 3. Dynamic Agent Builder & System Prompt
-![Agent Configuration](docs/images/admin-agent-form.jpg)
-
-#### 4. AI Providers & Model Discovery
-![AI Providers & Models](docs/images/admin-providers.png)
-
-#### 5. User Directory & Access Control
-![Users Management](docs/images/admin-users.png)
-
 ---
 
 ## ✨ Features at a Glance
 
-- ⚡ **Live Streaming Responses**: Watch AI replies stream word-by-word in real time via Server-Sent Events.
+- ⚡ **Live Streaming Responses**: Watch AI replies stream word-by-word in real time via Server-Sent Events. Includes background stream recovery and connection watchers across page navigation.
 - 🕒 **Timezone & Location Awareness**: Automatically sends local timezone and language headers so AI responses, timestamps, and news are always current.
 - 🔍 **Built-in Web Search**: When needed, the AI automatically searches the web to provide up-to-date answers with source links.
 - 🤖 **Easy Model Switching**: Switch between OpenAI (GPT-4o) and Google Gemini models with a single click.
-- 🧰 **AI Tools & Specialized Agents**: Browse tools (e.g., "Job Search") and run purpose-built agents (e.g., "Tailor CV", "Interview Coach") with dynamic form inputs (text, dropdowns, document and image uploads up to 5MB).
-- ✏️ **Edit & Retry**: Edit any previous prompt in the timeline or regenerate any answer without losing your conversation context.
-- 📎 **File Attachments & Previews**: Drag and drop PDF, DOCX, text/code files, or images into the chat. Click any attachment to preview it inside an interactive modal.
+- 🧰 **AI Tools & Specialized Agents**: Browse tools (e.g., "Job Search") and run purpose-built agents (e.g., "Tailor CV", "Interview Coach") with dynamic form inputs (text, dropdowns, document and image uploads up to 5MB), customizable `temperature` and `maxTokens`, and isolated system prompts.
+- ✏️ **Non-Destructive Edit & Retry**: Edit any previous prompt in the timeline or regenerate any answer without losing your conversation context. Prior turns are preserved as inactive branches.
+- 📎 **File Attachments & Multimodal Previews**: Drag and drop PDF (including scanned PDFs), Word DOCX, Excel spreadsheets (`.xlsx`, `.xls`), text/code files, or images into the chat. Click any attachment to preview it inside an interactive modal.
+- ⌨️ **Intuitive Keyboard UX & Dismissal**: Press `Escape` to instantly dismiss dialog modals (with leak-free listener cleanup) or cancel inline conversation renaming in the sidebar.
 - ⏳ **Smooth Loading & Input Recovery**: Clean skeleton loaders while conversations load. If a request is interrupted, your prompt text and files are restored automatically so nothing is lost.
 - ⚠️ **Error Highlighting & Quick Retry**: Any interrupted or failed message displays a clear alert card with an instant **Retry** button.
+- 👍 **Message Feedback**: Thumbs up and thumbs down feedback on assistant turns with optimistic TanStack mutations and toast intimations.
+- ⏱️ **Provider Quota Windows**: Percentage progress indicators in user Usage settings intimating consumption across hourly, daily, and monthly rolling limit windows.
+- 🎛️ **Admin Provider Limits Management**: Dedicated modal for admins to set multi-window rolling token limits (Hourly, Daily, Monthly) per provider with auto-formatted values (K, M), cascading fallback defaults, and hierarchical validation.
+- 🛑 **Live Stream Cancellation & Disconnect Safety**: Click the stop button at any time during active generation, file parsing, or tool calls to halt requests immediately. Partial responses, user prompts, and uploaded attachments are safely preserved.
+- ⚓ **Scroll-Preserving Stream Completion**: Zero scroll jumps or visual flickers on stream conclusion. Automatically scrolls to the bottom on initial conversation load, while keeping `streamedText` mounted until TanStack Query's post-stream refetch updates `dataUpdatedAt`.
 - 🔗 **Flexible Chat Sharing**:
   - **Restricted (Default)**: Private to you.
   - **Public**: Anyone with the link can view the conversation in read-only mode.
@@ -115,7 +109,7 @@ frontend/
 │   │       ├── tools/      # Tool cards, Agent cards, and Agent execution dialog
 │   │       └── settings/   # Account, password change, and usage settings
 │   ├── context/            # React context (conversation state and draft input)
-│   ├── hooks/              # Custom hooks (useAppConfig, useDebounce, useInfinityScroll, useRecaptcha)
+│   ├── hooks/              # Custom hooks (useAppConfig, useDebounce, useInfinityScroll, useRecaptcha, useBackgroundStreamWatcher)
 │   ├── layouts/            # Page layouts (UserLayout with sidebar, AdminLayout)
 │   ├── lib/                # Network services (fetchService for SSE streaming, queryClient)
 │   ├── page/               # Route pages
@@ -124,7 +118,7 @@ frontend/
 │   │   └── user/           # Conversation, SharedConversation, Tools
 │   ├── routes/             # App routing rules and authentication guards
 │   ├── schemas/            # Zod validation schemas (agentSchema, toolSchema, auth)
-│   ├── stores/             # Zustand stores (UserStore, AppStore)
+│   ├── stores/             # Zustand stores (UserStore, AppStore, StreamStore)
 │   ├── types/              # TypeScript types and interfaces
 │   ├── App.tsx             # Root component with providers
 │   ├── common.ts           # Shared utilities (locale context, number formatting, asset URLs)
@@ -187,13 +181,15 @@ This compiles your TypeScript and creates an optimized production bundle in the 
 
 ## 💡 How Key Features Work
 
-### 1. Real-Time Chat Streaming
+### 1. Real-Time Chat Streaming & Scroll Preservation
 
 1. Type your question or prompt and click **Send**.
 2. Your message immediately appears in the chat timeline.
 3. The app connects to the backend streaming endpoint using Server-Sent Events (SSE).
 4. As the AI generates words, they appear smoothly on your screen in real time.
 5. If the AI searches the web, you see a small search badge showing what query it searched.
+6. **Seamless Stream Completion**: When the stream ends, `streamedText` stays mounted while TanStack Query refetches the persisted message from the server, preventing container height collapse.
+7. **Zero-Jump Scroll Preservation**: Once `dataUpdatedAt` advances with the refetched message, `streamedText` is cleared in the same render as the saved `<ChatMessage>` so `scrollTop` remains untouched. Initial conversation loads still snap to the bottom once on mount.
 
 ### 2. AI Tools & Specialized Agents (`/tools`)
 
@@ -211,9 +207,10 @@ This compiles your TypeScript and creates an optimized production bundle in the 
 
 ### 4. File Attachments & Preview
 
-- Drag and drop or attach documents (PDF, DOCX, TXT, CSV) and images into the input box.
-- Attachments appear as clean badges in the input area and in chat messages.
-- Click any attached file pill to open the **File Preview Modal** to view document text, code syntax, or image previews.
+- Drag and drop or attach documents (PDF, DOCX, XLSX, XLS, TXT, CSV) and images (PNG, JPG, WEBP) into the input box.
+- Attachments appear as clean badges in the input area and in chat messages with responsive ellipsis and tooltips.
+- Click any attached file pill to open the **File Preview Modal** to view document text, spreadsheet tables, code syntax, or image previews.
+- Press `Escape` anytime to dismiss preview modals or cancel sidebar thread renaming.
 
 ### 5. Chat Sharing & Privacy
 
@@ -226,6 +223,20 @@ This compiles your TypeScript and creates an optimized production bundle in the 
 
 - Click **Sign in with Google** on the login page for instant authentication.
 - Google accounts do not require a password. If you ever want to set one for standard login, navigate to **Settings > Account** and click **Create Password**.
+
+### 7. Stop Generation & Navigation Resilience
+
+- **Explicit Stop**: Click the red **Stop** button in the prompt bar at any time to immediately abort active streaming across server workers.
+- **Navigating Away**: If you switch to another conversation or page during an active stream, the frontend cleanly aborts its local SSE reader and resets UI states. The backend server continues processing in the background and saves the final response safely to the database.
+- **File Parsing Abort**: If stopped while processing uploaded files or scanned documents, file parsing halts instantly; your prompt and attachments stay safely preserved in the chat timeline without phantom error messages.
+- **Tool / Search Abort**: If stopped during active web searches or AI completions, external calls cancel immediately, and whatever text has already been streamed is preserved in the message timeline.
+
+### 8. Admin Provider Limits & Cascading Quota Hierarchy
+
+- Admins configure rolling token windows (Hourly, Daily, Monthly) in **Admin > Providers > Limits**.
+- Input values support readable suffixes (e.g. `100K`, `1.5M`).
+- **Validation**: Enforces `Hourly <= Daily <= Monthly`, with maximum caps (`Daily <= Hourly * 24`, `Monthly <= Daily * 30`).
+- **Cascading Fallbacks**: Setting a Monthly limit automatically cascades to empty Daily and Hourly fields; setting a Daily limit cascades to an empty Hourly field.
 
 ---
 

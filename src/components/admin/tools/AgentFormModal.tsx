@@ -5,20 +5,22 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchService } from "../../../lib/fetchService";
 import Modal from "../../ui/Modal";
 import { agentFormSchema, type AgentFormInput } from "../../../schemas/agentSchema";
-import type { Agent, Tool } from "../../../types/type";
+import type { Agent } from "../../../types/type";
+import type { AgentFormModalProps } from "../../../types/components";
 import { useAppConfig } from "../../../hooks/useAppConfig";
 import DynamicFieldBuilder from "./DynamicFieldBuilder";
 import { getStaticAssetUrl } from "../../../common";
-import { Upload, X, Bot, Wrench, MessageSquare, Loader, FormIcon } from "lucide-react";
+import { Upload, X, Bot, Wrench, MessageSquare, Loader, FormIcon, Sliders } from "lucide-react";
 
-interface AgentFormModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (data: FormData) => void;
-  isLoading: boolean;
-  agent?: Agent | null;
-  tools: Tool[];
-  selectedToolId?: number;
+function parseSelectOptions(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export default function AgentFormModal({
@@ -54,6 +56,9 @@ export default function AgentFormModal({
   const currentToolId = selectedToolId || agent?.toolId || (tools[0]?.id ?? 1);
   const currentTool = tools.find((t) => t.id === currentToolId);
 
+  const defaultMaxTokens = config.ai?.defaultMaxTokens ?? 4096;
+  const defaultTemperature = config.ai?.defaultTemperature ?? 0.7;
+
   const {
     register,
     handleSubmit,
@@ -68,6 +73,8 @@ export default function AgentFormModal({
       name: "",
       description: "",
       systemPrompt: "",
+      temperature: defaultTemperature,
+      maxTokens: defaultMaxTokens,
       status: "ACTIVE",
       inputFields: [],
     },
@@ -87,6 +94,8 @@ export default function AgentFormModal({
           name: targetAgent.name,
           description: targetAgent.description || "",
           systemPrompt: targetAgent.systemPrompt || "",
+          temperature: targetAgent.temperature ?? defaultTemperature,
+          maxTokens: targetAgent.maxTokens ?? defaultMaxTokens,
           status: targetAgent.status,
           inputFields: (targetAgent.inputFields || []).map((f) => ({
             id: f.id,
@@ -95,18 +104,7 @@ export default function AgentFormModal({
             type: f.type,
             isRequired: f.isRequired,
             maxFile: f.maxFile ?? 1,
-            selectOptions: Array.isArray(f.selectOptions)
-              ? f.selectOptions
-              : typeof f.selectOptions === "string"
-                ? (() => {
-                    try {
-                      const p = JSON.parse(f.selectOptions);
-                      return Array.isArray(p) ? p : [];
-                    } catch {
-                      return [];
-                    }
-                  })()
-                : [],
+            selectOptions: parseSelectOptions(f.selectOptions),
             sortOrder: f.sortOrder ?? 0,
           })),
         });
@@ -116,12 +114,23 @@ export default function AgentFormModal({
           name: "",
           description: "",
           systemPrompt: "",
+          temperature: defaultTemperature,
+          maxTokens: defaultMaxTokens,
           status: "ACTIVE",
           inputFields: [],
         });
       }
     }
-  }, [isOpen, agent, fullAgentData, selectedToolId, tools, reset]);
+  }, [
+    isOpen,
+    agent,
+    fullAgentData,
+    selectedToolId,
+    tools,
+    reset,
+    defaultTemperature,
+    defaultMaxTokens,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -150,6 +159,8 @@ export default function AgentFormModal({
     formData.append("toolId", String(currentToolId));
     formData.append("status", data.status);
     formData.append("systemPrompt", data.systemPrompt);
+    if (data.temperature !== undefined) formData.append("temperature", String(data.temperature));
+    if (data.maxTokens !== undefined) formData.append("maxTokens", String(data.maxTokens));
     if (data.description) formData.append("description", data.description);
 
     if (thumbnailFile) {
@@ -360,6 +371,79 @@ export default function AgentFormModal({
               {errors.systemPrompt && (
                 <p className="mt-1 text-xs text-red-500">{errors.systemPrompt.message}</p>
               )}
+            </div>
+          </div>
+
+          {/* AI Model Parameters (Admin Only) */}
+          <div className="space-y-3 my-6">
+            <div className="flex items-center gap-2 pb-2 border-b border-gray-100 dark:border-white/5">
+              <Sliders className="size-4 text-indigo-600 dark:text-indigo-400" />
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                  Model Parameters
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-normal">
+                  Configure sampling temperature and maximum token limits for this agent.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Temperature */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                    Temperature (0.1 - 1.0)
+                  </label>
+                  <span className="text-xs font-mono text-indigo-600 dark:text-indigo-400 font-semibold">
+                    {watch("temperature") ?? 0.7}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  step="0.1"
+                  min="0.1"
+                  max="1.0"
+                  {...register("temperature", { valueAsNumber: true })}
+                  className={`w-full rounded-lg border p-2.5 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-1 ${
+                    errors.temperature
+                      ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
+                      : "border-gray-300 dark:border-white/10 focus:border-indigo-500 focus:ring-indigo-500/20"
+                  }`}
+                />
+                {errors.temperature && (
+                  <p className="mt-1 text-xs text-red-500">{errors.temperature.message}</p>
+                )}
+                <p className="mt-1 text-xs text-gray-400">
+                  Lower values = more focused, higher = more creative.
+                </p>
+              </div>
+
+              {/* Max Tokens */}
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                  Max Output Tokens
+                </label>
+                <input
+                  type="number"
+                  step="128"
+                  min="1"
+                  max="32768"
+                  {...register("maxTokens", { valueAsNumber: true })}
+                  placeholder={String(defaultMaxTokens)}
+                  className={`w-full rounded-lg border p-2.5 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-1 ${
+                    errors.maxTokens
+                      ? "border-red-500 focus:border-red-500 focus:ring-red-500/20"
+                      : "border-gray-300 dark:border-white/10 focus:border-indigo-500 focus:ring-indigo-500/20"
+                  }`}
+                />
+                {errors.maxTokens && (
+                  <p className="mt-1 text-xs text-red-500">{errors.maxTokens.message}</p>
+                )}
+                <p className="mt-1 text-xs text-gray-400">
+                  Default from system config: {defaultMaxTokens} tokens.
+                </p>
+              </div>
             </div>
           </div>
 

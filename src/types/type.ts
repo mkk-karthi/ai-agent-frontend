@@ -30,12 +30,30 @@ export interface Provider {
   id: string;
   name: string;
   status: "ACTIVE" | "INACTIVE";
+  hasToken?: boolean;
+  maxHourlyTokens?: number | null;
+  maxDailyTokens?: number | null;
+  maxMonthlyTokens?: number | null;
+  usedHourlyTokens?: number;
+  dailyTokensUsed?: number;
+  monthlyTokensUsed?: number;
   models: {
     id: string;
     modelName: string;
     type?: string;
     status: "ACTIVE" | "INACTIVE";
   }[];
+}
+
+export interface ProviderLimitInfo {
+  id: string;
+  name: string;
+  maxHourlyTokens?: number | null;
+  usedHourlyTokens?: number;
+  maxDailyTokens?: number | null;
+  dailyTokensUsed?: number;
+  maxMonthlyTokens?: number | null;
+  monthlyTokensUsed?: number;
 }
 
 export const AGENT_FIELD_TYPES = [
@@ -81,6 +99,10 @@ export interface AppConfig {
     fieldTypeConfigs: Record<string, any>;
     fieldTypeList: AgentFieldTypeOption[];
   };
+  ai?: {
+    defaultTemperature: number;
+    defaultMaxTokens: number;
+  };
 }
 
 export interface AgentField {
@@ -101,6 +123,8 @@ export interface Agent {
   thumbnailImage?: string | null;
   description?: string | null;
   systemPrompt?: string;
+  temperature?: number;
+  maxTokens?: number;
   toolId: number;
   status: "ACTIVE" | "INACTIVE";
   inputFields: AgentField[];

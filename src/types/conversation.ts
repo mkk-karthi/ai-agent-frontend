@@ -13,9 +13,9 @@ export interface ChatMessageType {
   role: string;
   modelId: string;
   isError?: boolean;
+  feedback?: "HELPFUL" | "UNHELPFUL" | null;
   attachments?: AttachmentType[];
 }
-
 
 export interface ChatType {
   id: string;

@@ -1,10 +1,7 @@
 import { queryClient } from "./queryClient";
 import { useUserStore } from "../stores/UserStore";
 import type { apiResponse } from "../types/type";
-
-interface FetchOptions extends RequestInit {
-  responseType?: "json" | "text" | "blob";
-}
+import type { FetchOptions, FetchService } from "../types/fetch";
 
 // Prevents duplicate /auth/token requests when multiple TanStack queries receive 401 at the same time.
 let refreshPromise: Promise<string | null> | null = null;
@@ -143,16 +140,16 @@ const handleResponse = async (
     return options?.responseType === "text" ? await response.text() : await response.json();
   }
 
-  // Validation errors
-  if (response.status === 400 || response.status === 403) {
+  // Client or validation errors (e.g. 400 Bad Request, 403 Forbidden, 499 Client Closed Request)
+  if (response.status >= 400 && response.status < 500) {
     if (options?.responseType === "blob") {
-      throw new Error(`Failed with status ${response.status}`);
+      throw new Error("Unable to load the requested file.");
     }
     return options?.responseType === "text" ? await response.text() : await response.json();
   }
 
   if (!response.ok || !response.body) {
-    throw new Error("Server error, Try again later.");
+    throw new Error("Something went wrong. Please try again later.");
   }
 
   if (onChunk) {
@@ -184,23 +181,6 @@ const handleResponse = async (
   return await response.json();
 };
 
-interface FetchService {
-  get(url: string, headers: HeadersInit | undefined, responseType: "blob"): Promise<Blob>;
-  get(url: string, headers: HeadersInit | undefined, responseType: "text"): Promise<string>;
-  get<T = any>(url: string, headers?: HeadersInit, responseType?: "json"): Promise<apiResponse<T>>;
-  post<T = any>(url: string, data?: any, headers?: HeadersInit): Promise<apiResponse<T>>;
-  put<T = any>(url: string, data?: any, headers?: HeadersInit): Promise<apiResponse<T>>;
-  delete<T = any>(url: string, headers?: HeadersInit): Promise<apiResponse<T>>;
-  patch<T = any>(url: string, data?: any, headers?: HeadersInit): Promise<apiResponse<T>>;
-  stream(
-    url: string,
-    data: any,
-    headers: HeadersInit | undefined,
-    onChunk: (data: string) => void,
-    signal?: AbortSignal,
-  ): Promise<any>;
-}
-
 export const fetchService: FetchService = {
   async get(
     url: string,
@@ -215,13 +195,19 @@ export const fetchService: FetchService = {
     });
   },
 
-  async post<T = any>(url: string, data?: any, headers?: HeadersInit): Promise<apiResponse<T>> {
+  async post<T = any>(
+    url: string,
+    data?: any,
+    headers?: HeadersInit,
+    signal?: AbortSignal,
+  ): Promise<apiResponse<T>> {
     const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
     return await handleResponse(url, {
       method: "POST",
       credentials: "include",
       headers,
       body: isFormData ? data : data !== undefined ? JSON.stringify(data) : undefined,
+      signal,
     });
   },
 

@@ -1,37 +1,37 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import type { ModalProps } from "../../types/components";
 
-interface ModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  title?: string;
-  className?: string;
-  children: ReactNode;
-  size?: "sm" | "md" | "lg" | "xl";
-}
-
-export default function Modal({ isOpen, onClose, title, children, className, size = "md" }: ModalProps) {
+export default function Modal({
+  isOpen,
+  onClose,
+  title,
+  children,
+  className,
+  size = "md",
+}: ModalProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
 
   // Handle open / close animation
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     if (isOpen) {
       setShouldRender(true);
       setIsClosing(false);
-      return;
-    }
-
-    if (shouldRender) {
+    } else if (shouldRender) {
       setIsClosing(true);
 
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => {
         setShouldRender(false);
         setIsClosing(false);
       }, 200);
-
-      return () => clearTimeout(timer);
     }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [isOpen, shouldRender]);
 
   // Escape key + body scroll lock
@@ -40,17 +40,19 @@ export default function Modal({ isOpen, onClose, title, children, className, siz
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         onClose();
       }
     };
 
-    document.addEventListener("keydown", handleEscape);
-
+    window.addEventListener("keydown", handleEscape, true);
+    const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleEscape, true);
+      document.body.style.overflow = originalOverflow;
     };
   }, [shouldRender, onClose]);
 

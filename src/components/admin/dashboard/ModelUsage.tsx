@@ -75,7 +75,7 @@ export default function ModelUsage({
   const { data, isLoading, isError } = useQuery({
     queryKey: ["modelUsage"],
     queryFn: async (): Promise<{ label: string; value: number }[]> => {
-      const res = await fetchService.get(`/token/model-usage`);
+      const res = await fetchService.get(`/provider/model-usage`);
       return res.data ?? [];
     },
   });
