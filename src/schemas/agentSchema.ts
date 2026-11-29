@@ -59,7 +59,7 @@ export const agentFormSchema = z
     maxTokens: z
       .number()
       .int()
-      .min(1, "Max tokens must be at least 1")
+      .min(4096, "Max tokens must be at least 1")
       .max(32768, "Max tokens cannot exceed 32,768"),
     status: z.enum(["ACTIVE", "INACTIVE"]),
     inputFields: z

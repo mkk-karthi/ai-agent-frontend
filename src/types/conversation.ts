@@ -1,7 +1,6 @@
 export interface AttachmentType {
   id: string;
   originalName: string;
-  storedName: string;
   mimeType: string;
   size: number;
 }
